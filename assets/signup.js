@@ -59,17 +59,21 @@ function setup(endpoint) {
     if(!field.validity.valid || !/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(email)) return invalid();
     button.disabled=true;
     field.readOnly=true;
-    status.textContent='Saving…';
+    status.textContent='Signing up…';
     try {
-      const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,website:form.elements.website.value}),signal:AbortSignal.timeout(15000)});
+      const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,website:form.elements.website.value}),signal:AbortSignal.timeout(25000)});
       if(response.status===400) return invalid();
+      if(response.status===429) {
+        error.textContent='Please wait a minute before trying again.';
+        return;
+      }
       if(!response.ok || (await response.json()).ok !== true) throw new Error();
       form.reset();
       form.hidden=true;
       document.querySelector('#invite').textContent='Stay tuned.';
       document.querySelector('.success').hidden=false;
     } catch {
-      error.textContent='We couldn’t save your email. Please try again.';
+      error.textContent='Signup is temporarily unavailable. Please try again later.';
     } finally {
       field.readOnly=false;
       button.disabled=false;
