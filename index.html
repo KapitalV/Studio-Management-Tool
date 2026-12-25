@@ -1,20 +1,148 @@
-<!DOCTYPE html>
-  <html lang="en">
-  <head>
-  <meta charset="utf-8">
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Studio Management Portal</title>
-<style>
-body { min-height: 100vh; margin: 0; display: grid; place-items: center; font-family: system-ui, sans-serif; background: #111827; color: #f9fafb; text-align: center; }
-h1 { font-size: clamp(2rem, 6vw, 4rem); margin: 0 0 0.75rem; }
-p { font-size: 1.25rem; color: #cbd5e1; }
-</style>
-  </head>
-  <body>
-  <main>
-  <h1>Studio Management Portal</h1>
-<p>Launching Soon</p>
-<p>Published by Ankit Photo Studio</p>
+  <title>StudioHisab.in — Photo Studio Management | Launching Soon</title>
+  <meta name="description" content="Stay tuned for StudioHisab, a studio management tool by Ankit Photo Studio. Sign up for an email when we launch.">
+  <link rel="icon" href="assets/favicon.svg">
+  <link rel="stylesheet" href="assets/style.css">
+  <script defer src="assets/signup.js"></script>
+</head>
+<body>
+<link rel="preload" as="image" href="assets/favicon.svg"/>
+<div class="page">
+<header>
+<div class="brand">
+<img src="assets/favicon.svg" width="44" height="44" alt=""/>StudioHisab</div>
+<span class="domain">
+<svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-globe" aria-hidden="true">
+<circle cx="12" cy="12" r="10">
+</circle>
+<path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20">
+</path>
+<path d="M2 12h20">
+</path>
+</svg>StudioHisab.in</span>
+</header>
+<div class="gear" aria-hidden="true">
+<i class="lens">
+</i>
+<i class="flash">
+</i>
+<i class="drone">
+</i>
+<i class="tripod">
+</i>
+<i class="film">
+</i>
+<i class="strobe">
+</i>
+</div>
+<main>
+<section class="intro" aria-labelledby="hero">
+<div class="badge">
+<i>
+</i>
+<span>Launching soon</span>
+</div>
+<h1 id="hero">Ankit <span>Photo Studio</span>
+</h1>
+<p class="summary">Manage bookings and payments with <strong>StudioHisab</strong>.</p>
+<div class="launch">
+<time dateTime="2027-01-01T11:00:00+05:30">
+<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-calendar-days" aria-hidden="true">
+<path d="M8 2v3">
+</path>
+<path d="M16 2v3">
+</path>
+<rect x="3" y="3" width="18" height="18" rx="2">
+</rect>
+<path d="M3 9h18">
+</path>
+<path d="M8 13h.01">
+</path>
+<path d="M12 13h.01">
+</path>
+<path d="M16 13h.01">
+</path>
+<path d="M8 17h.01">
+</path>
+<path d="M12 17h.01">
+</path>
+<path d="M16 17h.01">
+</path>
+</svg>1 January 2027 <span>·</span> 11:00 AM IST</time>
+<div class="countdown" role="timer" aria-label="Time until launch" aria-live="off">
+<div>
+<b>––</b>
+<span>Days</span>
+</div>
+<div>
+<b>––</b>
+<span>Hours</span>
+</div>
+<div>
+<b>––</b>
+<span>Minutes</span>
+</div>
+<div>
+<b>––</b>
+<span>Seconds</span>
+</div>
+</div>
+</div>
+<div class="signup">
+<form action="/api/notify" aria-label="Launch notification" noValidate="" method="post">
+<label for="email">
+<svg xmlns="http://www.w3.org/2000/svg" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-mail" aria-hidden="true">
+<path d="m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7">
+</path>
+<rect x="2" y="4" width="20" height="16" rx="2">
+</rect>
+</svg>
+</label>
+<input id="email" type="email" aria-label="Email address" placeholder="Enter your email" required="" autoComplete="email" maxLength="254" aria-describedby="error invite" name="email"/>
+<input hidden="" tabindex="-1" autoComplete="off" aria-hidden="true" name="website"/>
+<button type="submit">
+<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-bell" aria-hidden="true">
+<path d="M10.268 21a2 2 0 0 0 3.464 0">
+</path>
+<path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326">
+</path>
+</svg>
+<span>Notify me</span>
+</button>
+</form>
+<div class="success" hidden="" role="status">
+<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-check" aria-hidden="true">
+<path d="M20 6 9 17l-5-5">
+</path>
+</svg>
+<span>You’re on the list! We’ll email you at launch.</span>
+</div>
+<div id="error" role="alert">
+</div>
+<p id="invite">Get one email when we launch.</p>
+</div>
+</section>
 </main>
+<footer>
+<button type="button" id="privacy">Privacy</button>
+</footer>
+<dialog aria-labelledby="privacy-title">
+<button type="button" aria-label="Close" id="close">
+<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-x" aria-hidden="true">
+<path d="M18 6 6 18">
+</path>
+<path d="m6 6 12 12">
+</path>
+</svg>
+</button>
+<h2 id="privacy-title">Your email address</h2>
+<p>When you select “Notify me”, Ankit Photo Studio saves your email address and signup time to send you a StudioHisab launch announcement.</p>
+<p>This signup is only for the launch email. We won’t add you to a newsletter.</p>
+</dialog>
+</div>
 </body>
 </html>
