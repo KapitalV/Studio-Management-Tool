@@ -46,8 +46,8 @@ test("reject invalid, multiple, header-injected and cross-site recipients before
   assert.equal(save.mock.calls.length, 0);
 });
 
-async function view(password = '', cursor) {
-  const authorization = 'Basic ' + Buffer.from('owner:' + password).toString('base64');
+async function view(key = '', cursor) {
+  const authorization = 'Bearer ' + key;
   const res = {
     headers:{}, setHeader(k,v){this.headers[k]=v;},
     status(code){this.code=code;return this;}, json(data){this.data=data;}
@@ -65,24 +65,77 @@ test("record locally, deduplicate, and show data only to owner", async () => {
   assert.equal(await submit({email}),200);
   assert.equal(readdirSync(dir).length,1);
   assert.ok(!readdirSync(dir)[0].includes('@'));
-  delete process.env.MAIL_ADMIN_PASSWORD;
-  assert.equal((await view()).code,503);
-  const secret = randomBytes(20).toString('hex');
-  process.env.MAIL_ADMIN_PASSWORD = secret;
-  for (const password of ['', 'bad']) {
-    const result = await view(password);
-    assert.equal(result.code,401);
+  const fs = require('node:fs');
+  const csv = fs.readFileSync(dir+'/signups.csv','utf8');
+  assert.equal(csv, 'Email,Signed up (UTC)\r\n"'+email+'","'+first.createdAt+'"\r\n');
+  const secret = randomBytes(32).toString('hex');
+  process.env.MAIL_LINK_SHA256 = storage.digest(secret);
+  for (const key of ['', 'bad', '0'.repeat(64)]) {
+    const result = await view(key);
+    assert.equal(result.code,403);
     assert.deepEqual(result.data,{ok:false});
   }
-  const result = await view(secret);
-  assert.equal(result.code,200);
-  assert.deepEqual(result.data.rows,[first]);
-  for(let i=0;i<51;i++) await storage.save('guest'+i+'@example.invalid');
-  const a = await view(secret);
-  const b = await view(secret,a.data.cursor);
-  assert.equal(a.data.rows.length,50);
-  assert.equal(b.data.rows.length,2);
-  assert.equal(b.data.cursor,null);
+  assert.deepEqual((await view(secret)).data.rows,[first]);
+  assert.equal((await view(secret,'-1')).code,400);
+  await Promise.all(Array.from({length:18},(_,i)=>storage.save('guest'+(i%12)+'@example.invalid')));
+  assert.equal((await view(secret)).data.rows.length,13);
+  for (const prefix of ['+',"'","=","-"]) {
+    const value = prefix+'test@example.invalid';
+    assert.equal(await submit({email:value}),200);
+    assert.equal((await storage.page()).rows.at(-1).email,value);
+    assert.ok(fs.readFileSync(dir+'/signups.csv','utf8').includes('"'+ "'" +value+'"'));
+  }
+});
+
+test('import previous records and preserve damaged files', async () => {
+  const fs = require('node:fs');
+  const folder = mkdtempSync(tmpdir()+'/studio-import-');
+  process.env.MAIL_DATA_DIR = folder;
+  try {
+    const email = 'old@example.invalid';
+    const row = {email,createdAt:new Date(0).toISOString()};
+    fs.writeFileSync(folder+'/'+storage.digest(email)+'.json',JSON.stringify(row));
+    await storage.save(email);
+    assert.deepEqual((await storage.page()).rows,[row]);
+    fs.writeFileSync(folder+'/signups.csv','partial');
+    await assert.rejects(storage.save('new@example.invalid'));
+    assert.equal(fs.readFileSync(folder+'/signups.csv','utf8'),'partial');
+  } finally {
+    process.env.MAIL_DATA_DIR = dir;
+    rmSync(folder,{force:true,recursive:true});
+  }
+});
+
+test('Vercel CSV uses private conditional writes and retries collisions', async t => {
+  const blob = require('@vercel/blob');
+  process.env.VERCEL = '1';
+  process.env.BLOB_STORE_ID = 'mock';
+  let version = 0, body;
+  t.mock.method(blob,'list',async()=>({blobs:[]}));
+  t.mock.method(blob,'get',async(path,options)=>{
+    assert.equal(path,'studiohisab/signups.csv');
+    assert.deepEqual(options,{access:'private',useCache:false});
+    return version ? {statusCode:200,blob:{etag:String(version)},stream:new Response(body).body} : null;
+  });
+  t.mock.method(blob,'put',async(path,data,options)=>{
+    assert.equal(options.access,'private');
+    assert.match(options.contentType,/text\/csv/);
+    if (version && !options.ifMatch && options.allowOverwrite === false) throw Error('Exists');
+    if (version && options.ifMatch !== String(version)) throw new blob.BlobPreconditionFailedError();
+    if (!version) assert.equal(options.allowOverwrite,false);
+    body = data;
+    version++;
+  });
+  try {
+    await Promise.all(['a','b','c','b'].map(n=>storage.save(n+'@example.invalid')));
+    assert.equal(version,3);
+    await Promise.all(['d','e'].map(n=>storage.save(n+'@example.invalid')));
+    assert.equal(version,5);
+    assert.equal((await storage.page()).rows.length,5);
+  } finally {
+    delete process.env.VERCEL;
+    delete process.env.BLOB_STORE_ID;
+  }
 });
 
 test("Vercel never reports success for unconfigured storage or uses temporary disk", async t => {

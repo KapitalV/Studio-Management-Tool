@@ -8,35 +8,37 @@ The countdown and date disappear at the deadline. The signup remains available.
 The landing page uses plain HTML, CSS and JavaScript. Serve the project root
 as a static site with no build step. Open index.html to preview the design.
 
-## Private launch list
+## Private CSV signups
 
-The landing page sends a signup to POST /api/notify. The site collects
-email addresses and UTC signup times without sending any emails. No SMTP
-credentials are used. A duplicate keeps the first signup time.
+POST /api/notify records a validated email and its first UTC signup time in
+studiohisab/signups.csv in a private Vercel Blob store. No SMTP or mail
+delivery is used. Each change uses a conditional write to avoid overwriting
+concurrent signups. This single-file approach is for a small launch list.
+The first read or signup imports the previous studiohisab/waitlist/ JSON
+records if the CSV is absent. Keep the CSV and old backups private.
+For removal requests, also remove any matching old backup.
 
-### Vercel
+Connect a private Blob store to Production using the default BLOB_STORE_ID
+with Vercel OIDC or BLOB_READ_WRITE_TOKEN. Redeploy after connecting.
+Do not connect untrusted previews. HEAD /api/notify returns 204 for present
+configuration or 503 if missing. Check a real write separately.
 
-Connect a **private** Vercel Blob store to Production for this project.
-Use the default BLOB_STORE_ID with Vercel OIDC or BLOB_READ_WRITE_TOKEN
-provided by the integration. Avoid connecting untrusted previews.
-Add MAIL_ADMIN_PASSWORD as a sensitive Production variable using a
-unique, random password of at least 16 characters. Redeploy Production.
+The owner opens /mail#<random-link-key> on the HTTPS site. No login form or
+password is needed. Anyone holding this private link can read the whole list.
+The page removes the fragment, sends the key in an Authorization header
+and keeps it for the current tab until Close list or the ten-minute timer.
+Download CSV exports the current search selection, with UTC times. The
+on-screen times are in India time. Plain /mail reveals no signup addresses.
 
-Visit /mail over HTTPS to sign in, search, and download a CSV of the
-visible selection. The public shell has no data. The server only returns
-addresses after checking the password. Lock the list when finished.
-The admin page displays India time and exports UTC timestamps. No passwords
-or addresses belong in Git. Previous inbox messages are not imported.
+For a new installation or rotation, generate a fresh 32-byte hex key locally
+and set MAIL_LINK_SHA256 to the SHA-256 hex digest of the key's ASCII text.
+Redeploy and retire older deployments with storage access. Never commit the
+key or CSV. The initial digest in api/mail.js is for StudioHisab only.
+Other deployments must configure their own digest.
 
-HEAD /api/notify reports 204 when storage is configured, 503 otherwise.
-To verify writes, submit an address you own and check /mail. Short-term
-rate limits are per function instance. Use Vercel Firewall for a shared
-limit if needed. Each address has one private file under studiohisab/waitlist/.
-Delete an applicable file from the private storage dashboard for an opt-out.
+## Local development
 
-### Local use and testing
-
-Use Node.js 22+ and npm ci. Run npm test for isolated local tests.
-On a persistent self-hosted Node server, set MAIL_DATA_DIR to a private
-writable directory outside the served project, plus MAIL_ADMIN_PASSWORD.
-The function handlers use this folder only outside Vercel.
+Use Node.js 22+, npm ci and npm test. On a persistent Node host, point
+MAIL_DATA_DIR to a private folder outside the web root. The server creates
+signups.csv there. If the host stops mid-write, check that all writers
+have exited before clearing a stale signups.csv.lock directory.

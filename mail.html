@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex,nofollow">
   <title>Launch signups · StudioHisab</title>
   <link rel="icon" href="/assets/favicon.svg">
@@ -12,17 +13,15 @@
 <body>
   <header>
     <a href="/"><img src="/assets/favicon.svg" alt="" width="34" height="34">StudioHisab</a>
-    <button id="lock" hidden>Lock list</button>
+    <button id="lock" hidden>Close list</button>
   </header>
   <main>
-    <form id="login" method="post">
-      <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3m-5 5v3"/></svg></div>
-      <small>Owner access</small>
+    <section id="intro">
+      <small>Ankit Photo Studio</small>
       <h1>Launch signups</h1>
-      <label for="password">Admin password</label>
-      <input id="password" type="password" maxlength="256" required autocomplete="current-password" placeholder="Enter your password">
-      <button class="primary" type="submit">View signups</button>
-    </form>
+      <p>Open your private link to view signups or download the CSV.</p>
+      <a href="/">Back to StudioHisab</a>
+    </section>
     <section hidden id="list">
       <small>Private list · Ankit Photo Studio</small>
       <h1>Launch signups <span id="total"></span></h1>

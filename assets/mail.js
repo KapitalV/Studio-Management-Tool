@@ -1,6 +1,6 @@
 'use strict';
 const el = selector => document.querySelector(selector);
-const form = el('#login'), list = el('#list'), lock = el('#lock'), field = el('#password');
+const intro = el('#intro'), list = el('#list'), lock = el('#lock');
 const message = el('#message'), filter = el('#filter');
 const format = new Intl.DateTimeFormat('en-IN', {
   day:'numeric', month:'short', year:'numeric', hour:'numeric', minute:'2-digit', timeZone:'Asia/Kolkata'
@@ -33,24 +33,36 @@ function search() {
 function reset() {
   clearTimeout(timer);
   records = []; results = [];
-  filter.value = ''; field.value = '';
+  filter.value = '';
   el('tbody').replaceChildren();
-  form.hidden = false;
+  intro.hidden = false;
   lock.hidden = list.hidden = true;
   message.textContent = '';
 }
-lock.onclick = reset;
+lock.onclick = () => {
+  try { sessionStorage.removeItem('mailLink'); } catch {}
+  reset();
+};
 window.addEventListener('pagehide', reset);
 filter.oninput = search;
 el('#prev').onclick = () => { page--; render(); };
 el('#next').onclick = () => { page++; render(); };
-form.onsubmit = async event => {
-  event.preventDefault();
-  const btn = form.querySelector('button');
-  if (btn.disabled) return;
-  btn.disabled = true;
-  const auth = 'Basic ' + btoa(String.fromCharCode(...new TextEncoder().encode('owner:' + field.value)));
-  field.value = '';
+async function loadSignups() {
+  reset();
+  let key = location.hash.slice(1);
+  if (key) history.replaceState(null,'',location.pathname);
+  else try { key = sessionStorage.getItem('mailLink'); } catch {}
+  if (!key) {
+    try {
+      const status = await fetch('/api/notify',{method:'HEAD',cache:'no-store'});
+      if (status.status === 503) message.textContent = 'Signup storage is not configured.';
+      else if (status.status === 204) message.textContent = 'CSV storage configured.';
+    } catch {}
+    return;
+  }
+  if (!/^[a-f0-9]{64}$/.test(key)) return;
+  intro.hidden = true;
+  const auth = 'Bearer ' + key;
   message.className = '';
   message.textContent = 'Loading signups…';
   const rows = [];
@@ -59,9 +71,9 @@ form.onsubmit = async event => {
     do {
       const url = '/api/mail' + (cursor ? '?cursor=' + encodeURIComponent(cursor) : '');
       const response = await fetch(url, {headers:{Authorization:auth}, cache:'no-store', redirect:'error'});
-      if (response.status === 401) throw Error('Check your admin password and try again.');
+      if (response.status === 403) { lock.onclick(); throw Error('This private link is invalid or expired.'); }
       if (response.status === 429) throw Error('Please wait a minute before trying again.');
-      if (!response.ok) throw Error('Private storage or owner access is not ready yet.');
+      if (!response.ok) throw Error('CSV storage is unavailable. Check the private store and reload.');
       const data = await response.json();
       rows.push(...data.rows);
       cursor = data.cursor;
@@ -69,19 +81,21 @@ form.onsubmit = async event => {
     } while (cursor);
     records = rows.sort((a,b) => b.createdAt.localeCompare(a.createdAt));
     search();
-    form.hidden = true;
+    try { sessionStorage.setItem('mailLink', key); } catch {}
     lock.hidden = list.hidden = false;
-    message.textContent = 'This list locks automatically after 10 minutes.';
-    timer = setTimeout(reset, 600000);
+    message.textContent = 'Times shown in India time. CSV dates are in UTC.';
+    timer = setTimeout(lock.onclick, 600000);
   } catch (error) {
     reset();
     message.className = 'error';
     message.textContent = error.message;
-  } finally { btn.disabled = false; }
-};
+  }
+}
+window.addEventListener('pageshow', loadSignups);
+window.addEventListener('hashchange', loadSignups);
 el('#export').onclick = () => {
   function cell(value) {
-    const safe = /^[=+@-]/.test(value) ? "'" + value : value;
+    const safe = /^[=+@'-]/.test(value) ? "'" + value : value;
     return '"' + safe.replaceAll('"','""') + '"';
   }
   const lines = results.map(row => [cell(row.email), cell(row.createdAt)].join(','));
