@@ -40,7 +40,7 @@ main{display:grid;place-items:center;padding:12px 0;position:relative}
 .intro{text-align:center;width:100%;display:flex;align-items:center;flex-direction:column;--space:clamp(17px,3.6svh,40px)}
 .badge{gap:10px;padding:8px 16px;border:1px solid #aa7bff54;background:#a875ff12;border-radius:30px;color:#d5baff;font-size:.775rem;line-height:1.4;letter-spacing:.15em;font-weight:750;text-transform:uppercase}
 .badge i{width:7px;height:7px;border-radius:50%;background:#b48aff;box-shadow:0 0 10px 2px #9958ff99}
-h1{font-size:min(5.65vw,9.7svh,6.5rem);font-weight:800;letter-spacing:-.064em;line-height:1.14;margin:calc(var(--space)*.67) 0 0}
+h1{font-size:min(6.75vw,11svh,7.5rem);font-weight:800;letter-spacing:-.045em;word-spacing:.02em;line-height:1.14;margin:calc(var(--space)*.67) 0 0}
 h1 span{display:inline-block;background:linear-gradient(108deg,#987aff 1%,#bd94ff 45%,#ebbaff 97%);background-clip:text;color:transparent;padding:0 .04em .065em 0}
 .summary{font-size:clamp(1rem,1.36vw,1.38rem);font-weight:450;line-height:1.5;letter-spacing:-.01em;color:#bfb9ce;margin-top:5px;text-wrap:balance}
 .summary strong{color:#f6f2ff;font-weight:650}
@@ -59,7 +59,10 @@ form,.success{display:flex;align-items:center}
 #error:not(:empty){color:#ffc2cc}
 #error:not(:empty)+#invite{display:none}
 footer{justify-content:center;color:#aea5bf;font-size:.875rem;padding:0 0 clamp(10px,2.6svh,34px)}
-footer button{padding:10px}
+.credits{display:flex;align-items:center;gap:16px;line-height:1.5}
+.credits strong{font-weight:650;color:#e2d7f7}
+.credits p+p::before{content:"";display:inline-block;width:4px;height:4px;margin:0 16px 3px 0;border-radius:50%;background:#a983e7}
+footer button{position:absolute;right:0;padding:10px 0 10px 10px}
 footer button:hover{color:white;text-decoration:underline}
 .gear{position:absolute;inset:0;margin:auto;max-width:1900px;mix-blend-mode:screen;pointer-events:none;z-index:-1}
 .gear i{position:absolute;display:block;aspect-ratio:1;background-image:url('equipment.webp');background-size:300% 200%;background-repeat:no-repeat;transform:translate(-50%,-50%) rotate(var(--tilt));}
@@ -95,17 +98,26 @@ footer button:hover{color:white;text-decoration:underline}
  .flash{left:6%}.tripod{left:94%}
  .film,.strobe{top:88%;width:min(20%,15svh)}
  .film{left:15%}.strobe{left:85%}
- h1{font-size:8.5vw}
+ h1{font-size:9.5vw}
  .summary{width:min(76vw,26rem);font-size:1rem}
  .badge{padding:7px 13px;font-size:.75rem}
  .countdown{width:min(71vw,22rem)}
  .countdown b{font-size:clamp(1.72rem,7.7vw,2.45rem)}
  .countdown div:not(:last-child)::after{font-size:clamp(1.4rem,6.5vw,2rem)}
  .signup{width:min(89vw,29rem)}
- footer{padding-bottom:1.3svh}
+ footer{padding-bottom:1.6svh;font-size:.8rem}
+ .credits{gap:10px}
+ .credits p+p::before{margin-right:10px}
+}
+@media(max-width:620px) and (min-height:496px){
+ footer{flex-direction:column;gap:2px;padding-bottom:1svh}
+ .credits{flex-direction:column;gap:1px}
+ .credits p+p::before{display:none}
+ footer button{position:static;padding:6px 12px}
+ .film,.strobe{top:83%}
 }
 @media(max-width:540px){
- h1{font-size:9.68vw}
+ h1{font-size:12.1vw}
  .summary{font-size:1rem;max-width:18rem}
  .flash,.tripod{width:13%;top:51%;opacity:.9}
  .countdown span{font-size:.75rem;text-transform:none}
@@ -125,17 +137,22 @@ footer button:hover{color:white;text-decoration:underline}
 @media(max-width:800px) and (max-height:700px){
  .intro{--space:13px}
  .lens,.drone{top:16%;width:15%}
- .film,.strobe{top:91%;width:15%}
+ .film,.strobe{top:83%;width:min(15%,9svh)}
  .flash,.tripod{width:10%}
 }
+@media(max-width:800px) and (max-height:540px) and (orientation:landscape){
+ .gear{max-width:none}
+ .film{left:8%}.strobe{left:92%}
+ .film,.strobe{top:78%;width:10%}
+ .signup{width:min(68vw,29rem)}
+}
 @media(max-height:495px){
- .intro{--space:10px}.brand{font-size:1rem}header{padding-top:8px}footer{padding:0}footer button{padding:4px}
+ .intro{--space:10px}.brand{font-size:1rem}header{padding-top:8px}footer{padding:0;font-size:.75rem}footer button{padding:4px}
  .summary,#invite{display:none}
  main{padding:4px 0}
  h1{font-size:min(7vw,9svh)}.countdown b{font-size:7svh}
  .countdown{margin-top:6px}.countdown div{gap:2px}
  form,.success{min-height:46px;padding:3px}form button{min-height:38px}
- .film,.strobe{top:78%;width:10%}.lens,.drone{top:25%;width:13%}
- .signup{width:min(68vw,29rem)}
+ .lens,.drone{top:25%;width:13%}
 }
 @media(forced-colors:active){h1 span{color:CanvasText}button{border:1px solid ButtonText}}
