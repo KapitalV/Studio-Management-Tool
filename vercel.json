@@ -1,0 +1,13 @@
+{
+  "rewrites": [{ "source": "/mail", "destination": "/mail.html" }],
+  "headers": [
+    {
+      "source": "/mail(.*)",
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow" },
+        { "key": "Cache-Control", "value": "private, no-store" },
+        { "key": "Content-Security-Policy", "value": "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; object-src 'none'" }
+      ]
+    }
+  ]
+}

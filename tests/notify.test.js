@@ -21,17 +21,19 @@ async function submit(body, overrides = {}) {
   return res.statusCode;
 }
 
-const nodemailer = require("nodemailer");
-const mailbox = "support@studiohisab.in";
-function stub(t, sendMail = async message => ({ accepted: [message.to.address] })) {
-  process.env.SMTP_PASS = "local-test-only";
-  const transport = { sendMail: t.mock.fn(sendMail), close: t.mock.fn() };
-  const create = t.mock.method(nodemailer, "createTransport", () => transport);
-  return { ...transport, create };
-}
-
-test("reject invalid, multiple, header-injected and cross-site recipients before SMTP", async t => {
-  const { create } = stub(t);
+const mail = require("../api/mail.js");
+const storage = require("../lib/waitlist");
+const { mkdtempSync, rmSync, readdirSync } = require("node:fs");
+const { tmpdir } = require("node:os");
+const { randomBytes } = require("node:crypto");
+delete process.env.VERCEL;
+delete process.env.BLOB_STORE_ID;
+delete process.env.BLOB_READ_WRITE_TOKEN;
+const dir = mkdtempSync(tmpdir() + "/studiohisab-");
+process.env.MAIL_DATA_DIR = dir;
+test.after(() => rmSync(dir, {recursive:true, force:true}));
+test("reject invalid, multiple, header-injected and cross-site recipients before storage", async t => {
+  const save = t.mock.method(storage, "save", async () => {});
   const body = { email: "signup-test@example.invalid" };
   assert.equal(await submit(body, {method:"GET"}), 405);
   for (const email of ["incomplete", "x@y.co\r\nBcc: x@y.com", "a@x.in,b@x.in", "..@x.in", "a@-foo.com", "a@x..in"]) {
@@ -41,69 +43,59 @@ test("reject invalid, multiple, header-injected and cross-site recipients before
   assert.equal(await submit("malformed"), 400);
   assert.equal(await submit(body, {headers:{"content-type":"application/json","sec-fetch-site":"cross-site"}}), 403);
   assert.equal(await submit(body, {headers:{"content-type":"application/json","content-length":"3000"}}), 413);
-  assert.equal(create.mock.calls.length, 0);
+  assert.equal(save.mock.calls.length, 0);
 });
 
-test("unconfigured deployments report unavailable without sending", async t => {
-  const { create } = stub(t);
-  delete process.env.SMTP_PASS;
-  assert.equal(await submit({email:"visitor@example.invalid"}), 503);
-  assert.equal(create.mock.calls.length, 0);
-});
+async function view(password = '', cursor) {
+  const authorization = 'Basic ' + Buffer.from('owner:' + password).toString('base64');
+  const res = {
+    headers:{}, setHeader(k,v){this.headers[k]=v;},
+    status(code){this.code=code;return this;}, json(data){this.data=data;}
+  };
+  await mail({method:'GET', headers:{authorization},query:{cursor}},res);
+  assert.match(res.headers['Cache-Control'], /no-store/);
+  return res;
+}
 
-test("record first, then send only the fixed confirmation, coalescing duplicate submissions", async t => {
-  const { create, sendMail, close } = stub(t);
-  const body = { email: "  Visitor+Test@Example.invalid ", to: "ignored@example.invalid", subject: "untrusted" };
-  const results = await Promise.all([submit(body), submit(body), submit(body)]);
-  assert.deepEqual(results, [200, 200, 200]);
-  assert.equal(create.mock.calls.length, 1);
-  const options = create.mock.calls[0].arguments[0];
-  assert.equal(options.host, "smtpout.secureserver.net");
-  assert.equal(options.port, 465);
-  assert.equal(options.secure, true);
-  assert.equal(options.auth.user, mailbox);
-  assert.equal(sendMail.mock.calls.length, 2);
-  const [record, receipt] = sendMail.mock.calls.map(call => call.arguments[0]);
-  assert.equal(record.to.address, mailbox);
-  assert.match(record.text, /visitor\+test@example.invalid/);
-  assert.equal(receipt.to.address, "visitor+test@example.invalid");
-  assert.equal(receipt.from.address, mailbox);
-  assert.match(receipt.text, /recorded your email/);
-  assert.match(receipt.html, /StudioHisab/);
-  assert.doesNotMatch(JSON.stringify([record, receipt]), /untrusted|ignored|local-test-only/);
-  assert.equal(close.mock.calls.length, 1);
-});
-
-test("failed authentication or rejected record never triggers confirmation and permits retry", async t => {
-  const { sendMail } = stub(t, async () => { throw Object.assign(Error("redacted"), {code:"EAUTH"}); });
-  t.mock.method(console, "error", () => {});
-  const body = {email:"retry@example.invalid"};
-  assert.equal(await submit(body), 503);
-  sendMail.mock.mockImplementation(async () => ({accepted:[]}));
-  assert.equal(await submit(body), 503);
-  assert.equal(sendMail.mock.calls.length, 2);
-  sendMail.mock.mockImplementation(async msg => ({accepted:[msg.to.address]}));
-  assert.equal(await submit(body), 200);
-  assert.equal(sendMail.mock.calls.length, 4);
-});
-
-test("a rejected confirmation doesn't lose the signup or repeat delivery", async t => {
-  const { sendMail } = stub(t, async msg => {
-    if (msg.to.address !== mailbox) throw Error("refused");
-    return {accepted:[mailbox]};
-  });
-  t.mock.method(console, "warn", () => {});
-  const body = {email:"receipt@example.invalid"};
-  assert.equal(await submit(body), 200);
-  assert.equal(await submit(body), 200);
-  assert.equal(sendMail.mock.calls.length, 2);
-});
-
-test("limit repeated submissions from one address", async t => {
-  const { sendMail } = stub(t);
-  const req = {headers:{"content-type":"application/json","x-vercel-forwarded-for":"192.0.2.1"}};
-  for (let i = 0; i < 6; i++) {
-    assert.equal(await submit({email:"limit"+i+"@example.invalid"},req), i === 5 ? 429 : 200);
+test("record locally, deduplicate, and show data only to owner", async () => {
+  const email = "visitor+1@example.invalid";
+  assert.equal(await submit({email:"  Visitor+1@Example.invalid "}),200);
+  const first = (await storage.page()).rows[0];
+  assert.equal(first.email,email);
+  assert.equal(await submit({email}),200);
+  assert.equal(readdirSync(dir).length,1);
+  assert.ok(!readdirSync(dir)[0].includes('@'));
+  delete process.env.MAIL_ADMIN_PASSWORD;
+  assert.equal((await view()).code,503);
+  const secret = randomBytes(20).toString('hex');
+  process.env.MAIL_ADMIN_PASSWORD = secret;
+  for (const password of ['', 'bad']) {
+    const result = await view(password);
+    assert.equal(result.code,401);
+    assert.deepEqual(result.data,{ok:false});
   }
-  assert.equal(sendMail.mock.calls.length, 10);
+  const result = await view(secret);
+  assert.equal(result.code,200);
+  assert.deepEqual(result.data.rows,[first]);
+  for(let i=0;i<51;i++) await storage.save('guest'+i+'@example.invalid');
+  const a = await view(secret);
+  const b = await view(secret,a.data.cursor);
+  assert.equal(a.data.rows.length,50);
+  assert.equal(b.data.rows.length,2);
+  assert.equal(b.data.cursor,null);
+});
+
+test("Vercel never reports success for unconfigured storage or uses temporary disk", async t => {
+  t.mock.method(console,"error",()=>{});
+  process.env.VERCEL='1';
+  try {
+    assert.equal(storage.configured(),false);
+    assert.equal(await submit({email:'lost@example.invalid'}),503);
+  } finally { delete process.env.VERCEL; }
+});
+
+test("limit repeated attempts", async t => {
+  t.mock.method(storage,'save',async()=>{});
+  const req = {headers:{"content-type":"application/json","x-vercel-forwarded-for":"192.0.2.1"}};
+  for(let i=0;i<6;i++) assert.equal(await submit({email:"limit"+i+"@example.invalid"},req),i===5?429:200);
 });

@@ -6,6 +6,6 @@
     "test": "node --test tests/*.test.js"
   },
   "dependencies": {
-    "nodemailer": "11.1.0"
+    "@vercel/blob": "3.0.1"
   }
 }

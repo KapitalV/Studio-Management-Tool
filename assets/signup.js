@@ -25,7 +25,7 @@ function setup(endpoint) {
       timer.hidden = true;
       date.hidden = true;
       document.querySelector('.badge span').textContent = 'Launch update';
-      if (!form.hidden) document.querySelector('#invite').textContent = 'Get the StudioHisab launch announcement by email.';
+      if (!form.hidden) document.querySelector('#invite').textContent = 'Join the list for StudioHisab updates.';
       return;
     }
     const values = remaining(deadline, now);
