@@ -34,8 +34,16 @@ module.exports = async function notify(req, res) {
   res.setHeader("Cache-Control", "no-store");
   const reply = status => res.status(status).json({ ok: status === 200 });
   if (req.method === "HEAD") {
-    try { return res.status(await waitlist.ready() ? 204 : 503).end(); }
-    catch { return res.status(503).end(); }
+    try {
+      const ready = await waitlist.ready();
+      if (!ready) res.setHeader('X-Signup-Status', 'unconfigured');
+      return res.status(ready ? 204 : 503).end();
+    } catch (error) {
+      const states = new Map([['identity', 'identity'], ['denied', 'denied'],
+        ['Signup store unavailable', 'storage']]);
+      res.setHeader('X-Signup-Status', states.get(error.message) || 'connection');
+      return res.status(503).end();
+    }
   }
   if (req.method !== "POST") {
     res.setHeader("Allow", "POST, HEAD");
