@@ -27,6 +27,7 @@ const { mkdtempSync, rmSync, readdirSync } = require("node:fs");
 const { tmpdir } = require("node:os");
 const { randomBytes } = require("node:crypto");
 delete process.env.VERCEL;
+delete process.env.VERCEL_ENV;
 delete process.env.BLOB_STORE_ID;
 delete process.env.BLOB_READ_WRITE_TOKEN;
 const dir = mkdtempSync(tmpdir() + "/studiohisab-");

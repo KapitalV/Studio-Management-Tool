@@ -8,3 +8,5 @@ node_modules/
 *.db-*
 *.csv
 *.url
+supabase/.temp/
+supabase/.branches/

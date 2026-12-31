@@ -8,6 +8,35 @@ The countdown and date disappear at the deadline. The signup remains available.
 The landing page uses plain HTML, CSS and JavaScript. Serve the project root
 as a static site with no build step. Open index.html to preview the design.
 
+## Live signups on Supabase
+
+In production, the website posts to `/api/notify` on Vercel. This handler
+validates the address and calls the `studiohisab-signups` Edge Function.
+The function verifies a Vercel production token for this specific API,
+then uses Supabase's server-side credentials to write the email and UTC time
+to `public.studiohisab_signups`. The email is the primary key. Repeated
+signups return success and keep the original signup time.
+
+The table has row level security enabled. Anonymous and authenticated
+visitors have no table privileges. The owner can see the list in Supabase
+Table Editor or use the existing private /mail link described below.
+No confirmation email is sent.
+
+For a new installation, review the single SQL migration under
+`supabase/migrations` and run it once in the intended project. Deploy
+only `studiohisab-signups` with `supabase functions deploy studiohisab-signups
+--project-ref <ref> --use-api`. The gateway's Supabase JWT check is off
+for this function because its handler verifies a Vercel token instead.
+Review the Vercel issuer and production subject in the function before
+changing projects. The public project reference in `lib/supabase.js` can
+be overridden by `STUDIOHISAB_SUPABASE_REF`. Never put a Supabase secret
+key in the repository, frontend, or owner shortcut.
+
+`HEAD /api/notify` on production returns 204 only when the Edge Function
+can reach the table. A failed operation returns 503. A production outage
+does not redirect signups into local storage or the legacy CSV. Preview
+deployments do not use the production integration.
+
 ## Local SQLite signups
 
 Use Node.js 24 and run `npm ci` once. Start with `npm start` or double-click
@@ -35,9 +64,10 @@ Never commit a filled database, a CSV export, or an owner link.
 The server listens only on this PC. Signups from the public Vercel site
 do not reach this database. Deploying the source does not connect your PC.
 
-## Private CSV signups on Vercel
+## Legacy private CSV storage
 
-POST /api/notify records a validated email and its first UTC signup time in
+For older deployments with Blob configured, the previous store records
+a validated email and its first UTC signup time in
 studiohisab/signups.csv in a private Vercel Blob store. No SMTP or mail
 delivery is used. Each change uses a conditional write to avoid overwriting
 concurrent signups. This single-file approach is for a small launch list.
@@ -45,10 +75,11 @@ The first read or signup imports the previous studiohisab/waitlist/ JSON
 records if the CSV is absent. Keep the CSV and old backups private.
 For removal requests, also remove any matching old backup.
 
-Connect a private Blob store to Production using the default BLOB_STORE_ID
-with Vercel OIDC or BLOB_READ_WRITE_TOKEN. Redeploy after connecting.
-Do not connect untrusted previews. HEAD /api/notify returns 204 for present
-configuration or 503 if missing. Check a real write separately.
+The legacy store uses BLOB_STORE_ID with Vercel OIDC or BLOB_READ_WRITE_TOKEN.
+Do not connect untrusted previews. Production uses Supabase independently
+of these settings. Earlier CSV files are not automatically copied to Supabase.
+
+## Owner access
 
 The owner opens /mail#<random-link-key> on the HTTPS site. No login form or
 password is needed. Anyone holding this private link can read the whole list.
