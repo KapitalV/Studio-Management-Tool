@@ -8,5 +8,6 @@ node_modules/
 *.db-*
 *.csv
 *.url
+StudioHisab owner.txt
 supabase/.temp/
 supabase/.branches/

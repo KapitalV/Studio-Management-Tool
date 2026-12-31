@@ -1,8 +1,12 @@
 const {timingSafeEqual} = require('node:crypto');
 const waitlist = require('../lib/waitlist');
 
-// Only the digest of the owner's random link goes in the repository.
-const ownerDigest = 'f5852813c1a10c3065dc4705934d07d7bfe4e0945f6eeccd956294eb2453b499';
+// Only the hashes of random 256-bit links are stored here. An explicit
+// MAIL_LINK_SHA256 replaces all default links, including on localhost.
+const ownerDigests = [
+  'f5852813c1a10c3065dc4705934d07d7bfe4e0945f6eeccd956294eb2453b499',
+  '99ed2eedfb15a241bbaa1af0c518b10dabc2356ebd036ffc77e3b163f316a09a'
+];
 module.exports = async function mail(req,res) {
   res.setHeader('Cache-Control','private, no-store');
   res.setHeader('X-Robots-Tag','noindex, nofollow');
@@ -12,10 +16,13 @@ module.exports = async function mail(req,res) {
     return fail(405);
   }
   const site = ['studiohisab.in','www.studiohisab.in'].includes(req.headers.host);
-  const expected = process.env.MAIL_LINK_SHA256 ?? (site ? ownerDigest : '');
+  const override = process.env.MAIL_LINK_SHA256;
+  const expected = override !== undefined ? [override] : (site ? ownerDigests : []);
   const token = /^Bearer ([a-f0-9]{64})$/.exec(req.headers.authorization || '')?.[1];
-  if (!token || !/^[a-f0-9]{64}$/.test(expected) ||
-      !timingSafeEqual(Buffer.from(waitlist.digest(token)),Buffer.from(expected))) return fail(403);
+  if (!token) return fail(403);
+  const actual = Buffer.from(waitlist.digest(token));
+  if (!expected.some(hash => /^[a-f0-9]{64}$/.test(hash) &&
+      timingSafeEqual(actual, Buffer.from(hash)))) return fail(403);
   const cursor = req.query?.cursor;
   if (cursor !== undefined && (typeof cursor !== 'string' || !/^\d{1,9}$/.test(cursor))) return fail(400);
   try { return res.status(200).json(await waitlist.page(cursor)); }

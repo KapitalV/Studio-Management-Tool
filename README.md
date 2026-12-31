@@ -81,15 +81,21 @@ of these settings. Earlier CSV files are not automatically copied to Supabase.
 
 ## Owner access
 
-The owner opens /mail#<random-link-key> on the HTTPS site. No login form or
-password is needed. Anyone holding this private link can read the whole list.
-The page removes the fragment, sends the key in an Authorization header
-and keeps it for the current tab until Close list or the ten-minute timer.
+Open [the owner page](https://www.studiohisab.in/mail) and paste the private
+link or key. Alternatively, choose the owner text file containing that link.
+The browser reads the file locally. Only the access key goes to the same-site
+mail API in the Authorization header. A shortcut to `/mail#<random-link-key>`
+also opens the list. Anyone with the link or file can read all signups.
+Keep both private and outside the project.
+
+The page removes the fragment and keeps access in the current tab until
+**Lock list** or the ten-minute limit. Reloading and refreshing do not
+extend the limit. **Refresh** reads the latest signups from Supabase.
 Download CSV exports the current search selection, with UTC times. The
 on-screen times are in India time. Plain /mail reveals no signup addresses.
 
 For a new installation or rotation, generate a fresh 32-byte hex key locally
 and set MAIL_LINK_SHA256 to the SHA-256 hex digest of the key's ASCII text.
 Redeploy and retire older deployments with storage access. Never commit the
-key or CSV. The initial digest in api/mail.js is for StudioHisab only.
+key or CSV. The default digests in api/mail.js are for StudioHisab only.
 Other deployments must configure their own digest.

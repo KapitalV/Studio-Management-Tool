@@ -5,7 +5,9 @@ const message = el('#message'), filter = el('#filter');
 const format = new Intl.DateTimeFormat('en-IN', {
   day:'numeric', month:'short', year:'numeric', hour:'numeric', minute:'2-digit', timeZone:'Asia/Kolkata'
 });
-let records = [], results = [], page = 0, timer;
+const keyField = el('#key'), choose = el('#choose'), filePicker = el('#owner-file');
+const duration = 10 * 60 * 1000;
+let records = [], results = [], page = 0, timer, session, pending;
 const size = 25;
 function render() {
   const pages = Math.max(1, Math.ceil(results.length / size));
@@ -31,68 +33,121 @@ function search() {
   render();
 }
 function reset() {
+  pending?.abort();
+  pending = null;
   clearTimeout(timer);
+  session = null;
   records = []; results = [];
   filter.value = '';
+  el('#access').reset();
+  el('#total').textContent = '';
   el('tbody').replaceChildren();
   intro.hidden = false;
   lock.hidden = list.hidden = true;
+  message.className = '';
   message.textContent = '';
 }
-lock.onclick = () => {
-  try { sessionStorage.removeItem('mailLink'); } catch {}
+function closeList(text = '') {
+  try { sessionStorage.removeItem('mailAccess'); } catch {}
   reset();
-};
+  message.textContent = text;
+}
+lock.onclick = () => closeList();
 window.addEventListener('pagehide', reset);
+document.addEventListener('visibilitychange', () => {
+  if (session && Date.now() >= session.expires) closeList('The list has locked. Sign in again.');
+});
 filter.oninput = search;
 el('#prev').onclick = () => { page--; render(); };
 el('#next').onclick = () => { page++; render(); };
-async function loadSignups() {
-  reset();
-  let key = location.hash.slice(1);
-  if (key) history.replaceState(null,'',location.pathname);
-  else try { key = sessionStorage.getItem('mailLink'); } catch {}
-  if (!key) {
-    try {
-      const status = await fetch('/api/notify',{method:'HEAD',cache:'no-store'});
-      if (status.status === 503) message.textContent = 'Signup storage is not configured.';
-      else if (status.status === 204) message.textContent = 'Signup storage configured.';
-    } catch {}
+function showError(text) {
+  closeList(text);
+  message.className = 'error';
+}
+function openList(value) {
+  let key = value.trim();
+  if (key.includes('#')) {
+    const [address, fragment] = key.split(/#(.*)/s);
+    const allowed = [location.origin + '/mail'];
+    if (['www.studiohisab.in','studiohisab.in'].includes(location.hostname)) {
+      allowed.push('https://www.studiohisab.in/mail','https://studiohisab.in/mail');
+    }
+    key = allowed.includes(address) ? fragment : '';
+  }
+  if (!/^[a-f0-9]{64}$/.test(key)) {
+    showError('Use a StudioHisab private link, access key or owner file.');
     return;
   }
-  if (!/^[a-f0-9]{64}$/.test(key)) return;
+  loadSignups({key, expires: Date.now() + duration});
+}
+el('#access').onsubmit = event => {
+  event.preventDefault();
+  openList(keyField.value);
+};
+choose.onclick = () => filePicker.click();
+filePicker.onchange = async () => {
+  const file = filePicker.files[0];
+  if (!file) return;
+  if (file.size > 512) return showError('Choose your StudioHisab owner text file.');
+  try { openList(await file.text()); }
+  catch { showError('Could not read that file. Paste the private link instead.'); }
+};
+el('#refresh').onclick = () => { if (session) loadSignups(session); };
+async function loadSignups(access) {
+  reset();
+  const remaining = access.expires - Date.now();
+  if (!Number.isFinite(remaining) || remaining <= 0 || remaining > duration ||
+      !/^[a-f0-9]{64}$/.test(access.key)) return closeList('The list has locked. Sign in again.');
+  session = access;
+  const request = new AbortController();
+  pending = request;
+  timer = setTimeout(() => closeList('The list has locked. Sign in again.'), remaining);
   intro.hidden = true;
-  const auth = 'Bearer ' + key;
-  message.className = '';
+  lock.hidden = false;
+  const auth = 'Bearer ' + access.key;
   message.textContent = 'Loading signups…';
   const rows = [];
   try {
     let cursor = '';
     do {
       const url = '/api/mail' + (cursor ? '?cursor=' + encodeURIComponent(cursor) : '');
-      const response = await fetch(url, {headers:{Authorization:auth}, cache:'no-store', redirect:'error'});
-      if (response.status === 403) { lock.onclick(); throw Error('This private link is invalid or expired.'); }
+      const response = await fetch(url, {headers:{Authorization:auth}, cache:'no-store', redirect:'error',
+        signal: AbortSignal.any([request.signal, AbortSignal.timeout(22000)])});
+      if (response.status === 403) throw Error('Access denied. Check your StudioHisab owner file or private link.');
       if (response.status === 429) throw Error('Please wait a minute before trying again.');
       if (!response.ok) throw Error('Signup storage is unavailable. Check the private store and reload.');
       const data = await response.json();
+      if (request.signal.aborted) return;
+      if (Date.now() >= access.expires) return closeList('The list has locked. Sign in again.');
       rows.push(...data.rows);
       cursor = data.cursor;
       message.textContent = 'Loaded ' + rows.length + ' signups…';
     } while (cursor);
     records = rows.sort((a,b) => b.createdAt.localeCompare(a.createdAt));
     search();
-    try { sessionStorage.setItem('mailLink', key); } catch {}
+    try { sessionStorage.setItem('mailAccess', JSON.stringify(access)); } catch {}
     lock.hidden = list.hidden = false;
-    message.textContent = 'Times shown in India time. CSV dates are in UTC.';
-    timer = setTimeout(lock.onclick, 600000);
+    message.textContent = 'Times shown in India time. CSV dates are in UTC. This list locks after 10 minutes.';
   } catch (error) {
-    reset();
-    message.className = 'error';
-    message.textContent = error.message;
+    if (!request.signal.aborted) showError(error.name === 'Error' ? error.message : 'Could not load the list. Try again.');
   }
 }
-window.addEventListener('pageshow', loadSignups);
-window.addEventListener('hashchange', loadSignups);
+function restore() {
+  const fragment = location.hash.slice(1);
+  if (fragment) {
+    history.replaceState(null, '', location.pathname);
+    return openList(fragment);
+  }
+  let saved;
+  try {
+    sessionStorage.removeItem('mailLink');
+    saved = JSON.parse(sessionStorage.getItem('mailAccess'));
+  } catch {}
+  if (saved) loadSignups(saved);
+  else reset();
+}
+window.addEventListener('pageshow', restore);
+window.addEventListener('hashchange', restore);
 el('#export').onclick = () => {
   function cell(value) {
     const safe = /^[=+@'-]/.test(value) ? "'" + value : value;
