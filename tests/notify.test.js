@@ -65,9 +65,12 @@ test("record locally, deduplicate, and show data only to owner", async () => {
   assert.equal(await submit({email}),200);
   assert.equal(readdirSync(dir).length,1);
   assert.ok(!readdirSync(dir)[0].includes('@'));
-  const fs = require('node:fs');
-  const csv = fs.readFileSync(dir+'/signups.csv','utf8');
-  assert.equal(csv, 'Email,Signed up (UTC)\r\n"'+email+'","'+first.createdAt+'"\r\n');
+  assert.deepEqual(readdirSync(dir), ['signups.sqlite']);
+  const db = new (require('node:sqlite').DatabaseSync)(dir+'/signups.sqlite', { readOnly:true });
+  try {
+    const rows = db.prepare('SELECT email, signed_up_utc AS createdAt FROM launch_waitlist').all();
+    assert.deepEqual(rows.map(row => ({...row})), [first]);
+  } finally { db.close(); }
   const secret = randomBytes(32).toString('hex');
   process.env.MAIL_LINK_SHA256 = storage.digest(secret);
   for (const key of ['', 'bad', '0'.repeat(64)]) {
@@ -83,7 +86,6 @@ test("record locally, deduplicate, and show data only to owner", async () => {
     const value = prefix+'test@example.invalid';
     assert.equal(await submit({email:value}),200);
     assert.equal((await storage.page()).rows.at(-1).email,value);
-    assert.ok(fs.readFileSync(dir+'/signups.csv','utf8').includes('"'+ "'" +value+'"'));
   }
 });
 
@@ -97,9 +99,20 @@ test('import previous records and preserve damaged files', async () => {
     fs.writeFileSync(folder+'/'+storage.digest(email)+'.json',JSON.stringify(row));
     await storage.save(email);
     assert.deepEqual((await storage.page()).rows,[row]);
+    // Changes to the old backup must not overwrite or repopulate the new DB.
     fs.writeFileSync(folder+'/signups.csv','partial');
+    assert.deepEqual((await storage.page()).rows,[row]);
+    const fresh = folder+'/migration';
+    fs.mkdirSync(fresh);
+    process.env.MAIL_DATA_DIR = fresh;
+    fs.writeFileSync(fresh+'/signups.csv','partial');
     await assert.rejects(storage.save('new@example.invalid'));
-    assert.equal(fs.readFileSync(folder+'/signups.csv','utf8'),'partial');
+    assert.equal(fs.readFileSync(fresh+'/signups.csv','utf8'),'partial');
+    const csv = 'Email,Signed up (UTC)\r\n"\'+old@example.invalid","'+row.createdAt+'"\r\n';
+    fs.writeFileSync(fresh+'/signups.csv', csv);
+    await Promise.all([storage.save('+OLD@example.invalid'), storage.save('+old@example.invalid')]);
+    assert.deepEqual((await storage.page()).rows,[{...row,email:'+old@example.invalid'}]);
+    assert.equal(fs.readFileSync(fresh+'/signups.csv','utf8'),csv);
   } finally {
     process.env.MAIL_DATA_DIR = dir;
     rmSync(folder,{force:true,recursive:true});

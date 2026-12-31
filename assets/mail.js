@@ -56,7 +56,7 @@ async function loadSignups() {
     try {
       const status = await fetch('/api/notify',{method:'HEAD',cache:'no-store'});
       if (status.status === 503) message.textContent = 'Signup storage is not configured.';
-      else if (status.status === 204) message.textContent = 'CSV storage configured.';
+      else if (status.status === 204) message.textContent = 'Signup storage configured.';
     } catch {}
     return;
   }
@@ -73,7 +73,7 @@ async function loadSignups() {
       const response = await fetch(url, {headers:{Authorization:auth}, cache:'no-store', redirect:'error'});
       if (response.status === 403) { lock.onclick(); throw Error('This private link is invalid or expired.'); }
       if (response.status === 429) throw Error('Please wait a minute before trying again.');
-      if (!response.ok) throw Error('CSV storage is unavailable. Check the private store and reload.');
+      if (!response.ok) throw Error('Signup storage is unavailable. Check the private store and reload.');
       const data = await response.json();
       rows.push(...data.rows);
       cursor = data.cursor;

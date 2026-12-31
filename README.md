@@ -8,7 +8,34 @@ The countdown and date disappear at the deadline. The signup remains available.
 The landing page uses plain HTML, CSS and JavaScript. Serve the project root
 as a static site with no build step. Open index.html to preview the design.
 
-## Private CSV signups
+## Local SQLite signups
+
+Use Node.js 24 and run `npm ci` once. Start with `npm start` or double-click
+`Start StudioHisab.cmd` on Windows. Leave the server running while using
+the form. Press Ctrl+C to stop it. Run `npm test` to use temporary test data.
+
+- Open [the local form](http://127.0.0.1:4318/) and select **Notify me**.
+- On Windows open `%LOCALAPPDATA%\StudioHisab\Open signups.url` to view,
+  search or export signups. Keep this shortcut private. Each server start
+  replaces its key. Reopen the shortcut if the owner session expires.
+- The database is `%LOCALAPPDATA%\StudioHisab\signups.sqlite` on Windows
+  and `~/.local/share/StudioHisab/signups.sqlite` elsewhere. The table
+  `launch_waitlist` stores one row per email and the first UTC signup time.
+  To use a different private directory, set `MAIL_DATA_DIR` before running
+  `npm start`. It must be outside the project. The .url file contains the
+  owner URL on platforms without Windows shortcut support.
+
+On first use, the database imports the previous local `signups.csv` in
+that directory or, if absent, the previous JSON records. These files stay
+untouched. Keep them private and account for them when removing records.
+The SQLite file contains personal data. Use a private Windows account and
+back it up only to a private location with the local server stopped.
+Never commit a filled database, a CSV export, or an owner link.
+
+The server listens only on this PC. Signups from the public Vercel site
+do not reach this database. Deploying the source does not connect your PC.
+
+## Private CSV signups on Vercel
 
 POST /api/notify records a validated email and its first UTC signup time in
 studiohisab/signups.csv in a private Vercel Blob store. No SMTP or mail
@@ -35,10 +62,3 @@ and set MAIL_LINK_SHA256 to the SHA-256 hex digest of the key's ASCII text.
 Redeploy and retire older deployments with storage access. Never commit the
 key or CSV. The initial digest in api/mail.js is for StudioHisab only.
 Other deployments must configure their own digest.
-
-## Local development
-
-Use Node.js 22+, npm ci and npm test. On a persistent Node host, point
-MAIL_DATA_DIR to a private folder outside the web root. The server creates
-signups.csv there. If the host stops mid-write, check that all writers
-have exited before clearing a stale signups.csv.lock directory.

@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
+    "start": "node local-server.js",
     "test": "node --test tests/*.test.js"
   },
   "dependencies": {
